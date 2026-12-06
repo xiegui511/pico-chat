@@ -1,4 +1,4 @@
-name: Build Pico Chat APK
+name: Build PicoClaw WebView APK
 
 on:
   push:
@@ -31,29 +31,27 @@ jobs:
       - name: Generate Android platform files
         run: flutter create . --org com.picochat --project-name pico_chat --platforms android
 
-      - name: Allow cleartext traffic (ws://)
+      - name: Patch AndroidManifest (INTERNET + cleartext)
         run: |
           python3 - <<'PYEOF'
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
+          # INTERNET permission (required for WebView / any network)
+          if "android.permission.INTERNET" not in s:
+              idx = s.find("<application")
+              s = s[:idx] + '<uses-permission android:name="android.permission.INTERNET"/>\n    ' + s[idx:]
+          if "android.permission.ACCESS_NETWORK_STATE" not in s:
+              idx = s.find("<application")
+              s = s[:idx] + '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    ' + s[idx:]
+          # cleartext traffic for http:// LAN access
           if "usesCleartextTraffic" not in s:
               s = s.replace("<application ", '<application android:usesCleartextTraffic="true" ', 1)
               s = s.replace("<application\n", '<application android:usesCleartextTraffic="true"\n', 1)
           open(p, "w").write(s)
-          assert "usesCleartextTraffic" in s, "PATCH FAILED"
-          print("OK cleartext enabled")
-          # INTERNET permission is REQUIRED for WebSocket; flutter create omits it.
-          if "android.permission.INTERNET" not in s:
-              s = s.replace("<manifest ", "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" ", 1) if "xmlns:android" not in s else s
-              marker = "<application"
-              idx = s.find(marker)
-              perm = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
-              if "android.permission.ACCESS_NETWORK_STATE" not in s:
-                  perm += '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    '
-              s = s[:idx] + perm + s[idx:]
-          open(p, "w").write(s)
           assert "android.permission.INTERNET" in s, "INTERNET PERMISSION PATCH FAILED"
-          print("OK internet permission added")
+          assert "usesCleartextTraffic" in s, "CLEARTEXT PATCH FAILED"
+          print("OK: INTERNET + ACCESS_NETWORK_STATE + cleartext")
+          print(s[:1200])
           PYEOF
 
       - name: Get dependencies
@@ -71,6 +69,6 @@ jobs:
       - name: Upload arm64 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pico-chat-apk
+          name: pico-webview-apk
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           retention-days: 90
