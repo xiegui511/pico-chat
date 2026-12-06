@@ -42,6 +42,18 @@ jobs:
           open(p, "w").write(s)
           assert "usesCleartextTraffic" in s, "PATCH FAILED"
           print("OK cleartext enabled")
+          # INTERNET permission is REQUIRED for WebSocket; flutter create omits it.
+          if "android.permission.INTERNET" not in s:
+              s = s.replace("<manifest ", "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" ", 1) if "xmlns:android" not in s else s
+              marker = "<application"
+              idx = s.find(marker)
+              perm = '<uses-permission android:name="android.permission.INTERNET"/>\n    '
+              if "android.permission.ACCESS_NETWORK_STATE" not in s:
+                  perm += '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    '
+              s = s[:idx] + perm + s[idx:]
+          open(p, "w").write(s)
+          assert "android.permission.INTERNET" in s, "INTERNET PERMISSION PATCH FAILED"
+          print("OK internet permission added")
           PYEOF
 
       - name: Get dependencies
