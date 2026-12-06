@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -72,20 +71,12 @@ class _PicoHomeState extends State<PicoHome> {
         }),
         onWebResourceError: (e) {
           if (_everLoaded) return; // 主页面已加载过，忽略子资源错误
-          final mainHost = Uri.tryParse(_url)?.host ?? '';
-          final errHost = Uri.tryParse(e.failingUrl)?.host ?? '';
-          final fatal = <WebResourceErrorType>{
-            WebResourceErrorType.hostLookup,
-            WebResourceErrorType.connectTimeout,
-            WebResourceErrorType.connectionFailed,
-            WebResourceErrorType.timeout,
-          }.contains(e.errorType);
-          if (fatal && (errHost == mainHost || errHost.isEmpty)) {
-            setState(() {
-              _hasError = true;
-              _loading = false;
-            });
-          }
+          // webview_flutter 4.x 的 WebResourceError 没有 failingUrl；
+          // 只要主页面还没成功加载过且出错，就判定为连接失败。
+          setState(() {
+            _hasError = true;
+            _loading = false;
+          });
         },
       ))
       ..loadRequest(Uri.parse(url));
