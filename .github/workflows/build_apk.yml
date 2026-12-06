@@ -31,6 +31,19 @@ jobs:
       - name: Generate Android platform files
         run: flutter create . --org com.picochat --project-name pico_chat --platforms android
 
+      - name: Allow cleartext traffic (ws://)
+        run: |
+          python3 - <<'PYEOF'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          if "usesCleartextTraffic" not in s:
+              s = s.replace("<application ", '<application android:usesCleartextTraffic="true" ', 1)
+              s = s.replace("<application\n", '<application android:usesCleartextTraffic="true"\n', 1)
+          open(p, "w").write(s)
+          assert "usesCleartextTraffic" in s, "PATCH FAILED"
+          print("OK cleartext enabled")
+          PYEOF
+
       - name: Get dependencies
         run: flutter pub get
 
